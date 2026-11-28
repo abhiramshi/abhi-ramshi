@@ -236,38 +236,42 @@ body.opening #openBtn { opacity: 0; transition: opacity .4s; }
 /* ===== 4. Gallery ===== */
 .slider {
   position: relative;
-  width: min(82vw, 380px);
+  width: min(62vw, 300px);
   aspect-ratio: 3 / 4;
-  margin: 0 auto;
+  margin: 10px auto 0;
   touch-action: pan-y;
   user-select: none;
+  perspective: 1100px;
 }
-.slides { position: absolute; inset: 0; }
+.slides { position: absolute; inset: 0; transform-style: preserve-3d; }
+/* 3D carousel: centre photo in front, neighbours turned to the sides, the rest hidden behind */
 .slide {
   position: absolute; inset: 0;
   border-radius: 18px;
   overflow: hidden;
   background: #e9e3d6;
   box-shadow: 0 18px 40px rgba(92, 81, 54, .28);
+  transition: transform 1s cubic-bezier(.45,.05,.25,1), opacity 1s ease, filter 1s ease;
   opacity: 0;
-  transform: scale(.92);
-  transition: opacity .9s ease, transform .9s ease;
+  transform: translateZ(-320px) scale(.6);
+  z-index: 0;
 }
-.slide.active { opacity: 1; transform: scale(1); z-index: 2; }
-/* Blurred copy fills the frame; the real photo is shown whole (never cropped) */
+.slide[data-pos="0"]  { opacity: 1; transform: translateX(0) translateZ(0) rotateY(0); z-index: 3; }
+.slide[data-pos="-1"] { opacity: .85; transform: translateX(-62%) translateZ(-160px) rotateY(42deg); z-index: 2; filter: brightness(.85); }
+.slide[data-pos="1"]  { opacity: .85; transform: translateX(62%) translateZ(-160px) rotateY(-42deg); z-index: 2; filter: brightness(.85); }
 .slide .bg { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(18px) brightness(.9); }
 .slide img { position: relative; width: 100%; height: 100%; object-fit: contain; }
 .slide-nav {
-  position: absolute; top: 50%; z-index: 3;
+  position: absolute; top: 50%; z-index: 5;
   width: 38px; height: 38px; border-radius: 50%;
   border: none; background: rgba(255,255,255,.85); color: var(--olive);
   font-size: 1.6rem; line-height: 1;
   transform: translateY(-50%);
   box-shadow: 0 4px 12px rgba(0,0,0,.15);
 }
-.slide-nav.prev { left: -12px; }
-.slide-nav.next { right: -12px; }
-.dots { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+.slide-nav.prev { left: -34px; }
+.slide-nav.next { right: -34px; }
+.dots { display: flex; justify-content: center; gap: 8px; margin-top: 26px; }
 .dots button {
   width: 8px; height: 8px; border-radius: 999px; border: none; padding: 0;
   background: #d6cdb8; transition: width .3s ease, background .3s ease;

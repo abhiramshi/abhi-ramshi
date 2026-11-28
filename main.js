@@ -125,7 +125,13 @@
 
     function go(i) {
       current = (i + slides.length) % slides.length;
-      slides.forEach(function (s, k) { s.classList.toggle("active", k === current); });
+      var n = slides.length;
+      slides.forEach(function (s, k) {
+        var d = (k - current + n) % n;
+        if (d > n / 2) d -= n;
+        s.setAttribute("data-pos", String(d));
+        s.setAttribute("aria-hidden", String(d !== 0));
+      });
       dots.forEach(function (d, k) { d.setAttribute("aria-selected", String(k === current)); });
     }
     function play() { stop(); timer = setInterval(function () { go(current + 1); }, SLIDE_MS); }
@@ -151,9 +157,6 @@
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(current + (dx < 0 ? 1 : -1));
       startX = null;
     });
-    // Pause while a mouse hovers (computers)
-    slider.addEventListener("mouseenter", stop);
-    slider.addEventListener("mouseleave", function () { clearTimeout(resumeTimer); play(); });
     // Keyboard arrows
     slider.tabIndex = 0;
     slider.addEventListener("keydown", function (e) {
@@ -161,7 +164,7 @@
       if (e.key === "ArrowRight") { go(current + 1); userTouched(); }
     });
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) stop(); else if (!resumeTimer) play();
+      if (document.hidden) stop(); else play();
     });
 
     go(0);
