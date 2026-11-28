@@ -52,7 +52,7 @@
   });
 
   // ===== Smooth scroll helper (consistent on iPhone and Android) =====
-  function smoothScrollTo(targetY, duration) {
+  function smoothScrollTo(targetY, duration, done) {
     var startY = window.pageYOffset;
     var diff = targetY - startY;
     var start = null;
@@ -62,6 +62,7 @@
       var t = Math.min((ts - start) / duration, 1);
       window.scrollTo(0, startY + diff * ease(t));
       if (t < 1) requestAnimationFrame(step);
+      else if (done) done();
     }
     requestAnimationFrame(step);
   }
@@ -74,7 +75,14 @@
       body.classList.remove("locked");
       body.classList.add("opened");
       var target = $("save-date").getBoundingClientRect().top + window.pageYOffset;
-      smoothScrollTo(target, 1600);
+      smoothScrollTo(target, 1600, function () {
+        // Remove the cover so guests can't scroll back up to it.
+        // Shift the scroll by the same amount in the same moment, so nothing visibly jumps.
+        var cover = $("cover");
+        var h = cover.offsetHeight;
+        cover.style.display = "none";
+        window.scrollTo(0, Math.max(0, window.pageYOffset - h));
+      });
     }, 700);
   });
   // Always start at the cover when the page loads
