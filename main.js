@@ -7,8 +7,7 @@
   var GALLERY = [
     "photo-01.jpg",
     "photo-02.jpg",
-    "photo-03.jpg",
-    "photo-04.jpg"
+    "photo-03.jpg"
   ];
   var SLIDE_MS = 4500;          // time each photo stays
   var RESUME_AFTER_MS = 7000;   // gallery resumes this long after a guest touches it
@@ -124,22 +123,56 @@
       d.type = "button";
       d.setAttribute("role", "tab");
       d.setAttribute("aria-label", "Show photo " + (i + 1));
-      d.addEventListener("click", function () { go(i); userTouched(); });
+      d.addEventListener("click", function () { goTo(i); userTouched(); });
       dotsEl.appendChild(d); dots.push(d);
     });
 
-    function go(i) {
-      current = (i + slides.length) % slides.length;
-      var n = slides.length;
-      slides.forEach(function (s, k) {
-        var d = (k - current + n) % n;
-        if (d > n / 2) d -= n;
-        s.setAttribute("data-pos", String(d));
-        s.setAttribute("aria-hidden", String(d !== 0));
-      });
-      dots.forEach(function (d, k) { d.setAttribute("aria-selected", String(k === current)); });
+    // ----- 3D ring: photos sit on a circle that turns -----
+    var n = slides.length, step = 360 / n;
+    var pos = 0;          // how far the ring has turned (in photos); keeps counting up
+    var anim = null, radius = 0;
+
+    function measure() {
+      var w = slider.offsetWidth;
+      radius = Math.max(w / 2 / Math.tan(Math.PI / Math.max(n, 3)), w * 0.95);
     }
-    function play() { stop(); timer = setInterval(function () { go(current + 1); }, SLIDE_MS); }
+    function render(p) {
+      slides.forEach(function (sl, k) {
+        var rel = ((k - p) * step) % 360;          // angle of this photo from the front
+        if (rel > 180) rel -= 360;
+        if (rel <= -180) rel += 360;
+        var r = rel * Math.PI / 180, c = Math.cos(r);
+        var x = radius * Math.sin(r);
+        var z = radius * (c - 1);                   // front photo at depth 0, others further back
+        sl.style.transform = "translate3d(" + x.toFixed(1) + "px,0," + z.toFixed(1) + "px) rotateY(" + (rel * 0.5).toFixed(1) + "deg)";
+        sl.style.opacity = (0.25 + 0.75 * (c + 1) / 2).toFixed(3);
+        sl.style.zIndex = String(Math.round(c * 100) + 100);
+      });
+    }
+    function go(target) {
+      var from = pos, start = null, dur = 1000;
+      pos = target;
+      current = ((Math.round(pos) % n) + n) % n;
+      slides.forEach(function (sl, k) { sl.setAttribute("aria-hidden", String(k !== current)); });
+      dots.forEach(function (d, k) { d.setAttribute("aria-selected", String(k === current)); });
+      if (anim) cancelAnimationFrame(anim);
+      function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+      function frame(ts) {
+        if (start === null) start = ts;
+        var t = Math.min((ts - start) / dur, 1);
+        render(from + (pos - from) * ease(t));
+        anim = t < 1 ? requestAnimationFrame(frame) : null;
+      }
+      anim = requestAnimationFrame(frame);
+    }
+    function goTo(i) {                               // shortest way round to photo i
+      var d = ((i - current) % n + n) % n;
+      if (d > n / 2) d -= n;
+      go(pos + d);
+    }
+    window.addEventListener("resize", function () { measure(); render(pos); });
+
+    function play() { stop(); timer = setInterval(function () { go(pos + 1); }, SLIDE_MS); }
     function stop() { clearInterval(timer); timer = null; }
     function userTouched() {
       stop();
@@ -147,8 +180,8 @@
       resumeTimer = setTimeout(play, RESUME_AFTER_MS);
     }
 
-    $("prevBtn").addEventListener("click", function () { go(current - 1); userTouched(); });
-    $("nextBtn").addEventListener("click", function () { go(current + 1); userTouched(); });
+    $("prevBtn").addEventListener("click", function () { go(pos - 1); userTouched(); });
+    $("nextBtn").addEventListener("click", function () { go(pos + 1); userTouched(); });
 
     // Swipe on phones
     var startX = null, startY = null;
@@ -159,19 +192,20 @@
       if (startX === null) return;
       var dx = e.changedTouches[0].clientX - startX;
       var dy = e.changedTouches[0].clientY - startY;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(current + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(pos + (dx < 0 ? 1 : -1));
       startX = null;
     });
     // Keyboard arrows
     slider.tabIndex = 0;
     slider.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowLeft") { go(current - 1); userTouched(); }
-      if (e.key === "ArrowRight") { go(current + 1); userTouched(); }
+      if (e.key === "ArrowLeft") { go(pos - 1); userTouched(); }
+      if (e.key === "ArrowRight") { go(pos + 1); userTouched(); }
     });
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) stop(); else play();
     });
 
+    measure();
     go(0);
     play();
   })();
