@@ -5,10 +5,11 @@
   var EVENT_START = new Date("2026-12-20T17:00:00+05:30"); // 5:00 PM India time
   var VENUE = "Thankam River Treat Open Auditorium, West Yakkara, Palakkad, Kerala, India";
   var GALLERY = [
-    "photo-01.jpg",
-    "photo-02.jpg",
-    "photo-03.jpg"
+    "photo-01.jpg?v=5",
+    "photo-02.jpg?v=5",
+    "photo-03.jpg?v=5"
   ];
+  var WHATSAPP_NUMBER = "919061336390"; // attendance replies go here (country code, no +)
   var SLIDE_MS = 4500;          // time each photo stays
   var RESUME_AFTER_MS = 7000;   // gallery resumes this long after a guest touches it
   var WISH_COOLDOWN_MS = 60000; // one wish per minute per phone
@@ -359,12 +360,12 @@
       var last = Number(localStorage.getItem("lastWishAt") || 0);
       var wait = WISH_COOLDOWN_MS - (Date.now() - last);
       if (wait > 0) { showMsg(status, "Please wait " + Math.ceil(wait / 1000) + " seconds before sending another wish.", false); return; }
-      if (!db) { showMsg(status, "The guestbook is still loading. Please try again in a moment.", false); return; }
-
       submit.disabled = true; submit.textContent = "Sending…"; showMsg(status, "", true);
-      db.from("wishes").insert({ name: name, message: message })
-        .select("id, name, message, created_at").single()
-        .then(function (res) {
+      dbReady.then(function () {
+        if (!db) return { error: "not connected" };
+        return db.from("wishes").insert({ name: name, message: message })
+          .select("id, name, message, created_at").single();
+      }).then(function (res) {
           submit.disabled = false; submit.textContent = "Send Wishes";
           if (res.error) {
             console.error(res.error);
@@ -385,29 +386,49 @@
 
   // ===== Confirm Attendance =====
   (function rsvp() {
-    var dialog = $("rsvpDialog"), form = $("rsvpForm"), status = $("rsvpMsg"), submit = $("rsvpSubmit");
-    $("rsvpOpen").addEventListener("click", function () {
+    var dialog = $("rsvpDialog"), form = $("rsvpForm"), status = $("rsvpMsg");
+    var submit = $("rsvpSubmit"), waBtn = $("rsvpWhatsApp");
+
+    function resetDialog() {
       status.textContent = "";
+      submit.hidden = false; submit.disabled = false;
+      waBtn.hidden = true;
+    }
+    $("rsvpOpen").addEventListener("click", function () {
+      resetDialog();
       if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
     });
     $("rsvpCancel").addEventListener("click", function () { dialog.close ? dialog.close() : dialog.removeAttribute("open"); });
+
+    // After confirming, the guest taps "Send on WhatsApp" to send a ready-made message.
+    // (Opened by the guest's own tap, so phones never block it.)
+    function showWhatsApp(name, attending, guests) {
+      var text = attending
+        ? "Hi! This is " + name + ". I'll be attending Abhi & Ramshi's wedding reception on 20 December" +
+          (guests > 1 ? " with " + guests + " people (including me)." : ".")
+        : "Hi! This is " + name + ". Sorry, I won't be able to attend Abhi & Ramshi's wedding reception on 20 December. Wishing you both a wonderful day!";
+      waBtn.href = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text);
+      submit.hidden = true;
+      waBtn.hidden = false;
+    }
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var name = $("rsvpName").value.trim().replace(/\s+/g, " ");
       var attending = form.querySelector("input[name=attending]:checked").value === "yes";
-      var guests = Number($("rsvpGuests").value);
+      var guests = attending ? Number($("rsvpGuests").value) : 0;
       if (!name) { showMsg(status, "Please enter your name.", false); return; }
       if (name.length > 60 || hasLink(name)) { showMsg(status, "Please enter a valid name.", false); return; }
-      if (!db) { showMsg(status, "Still loading. Please try again in a moment.", false); return; }
 
       submit.disabled = true;
-      db.from("rsvps").insert({ name: name, attending: attending, guests: guests }).then(function (res) {
-        submit.disabled = false;
-        if (res.error) { console.error(res.error); showMsg(status, "Could not save. Please try again.", false); return; }
-        showMsg(status, attending ? "Thank you! We can't wait to see you ♡" : "Thank you for letting us know ♡", true);
-        form.reset();
-        setTimeout(function () { if (dialog.close) dialog.close(); }, 2200);
+      dbReady.then(function () {
+        if (!db) return { error: "not connected" };
+        return db.from("rsvps").insert({ name: name, attending: attending, guests: Math.max(guests, 1) });
+      }).then(function (res) {
+        if (res && res.error) console.error(res.error);
+        // Even if saving failed, the WhatsApp message still gets the reply to the couple.
+        showMsg(status, "Almost done! Tap below to send your reply on WhatsApp.", true);
+        showWhatsApp(name, attending, guests);
       });
     });
   })();
