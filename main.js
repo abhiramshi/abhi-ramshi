@@ -75,7 +75,7 @@
       body.classList.remove("locked");
       body.classList.add("opened");
       var target = $("save-date").getBoundingClientRect().top + window.pageYOffset;
-      smoothScrollTo(target, 1600, function () {
+      smoothScrollTo(target, 1300, function () {
         // Remove the cover so guests can't scroll back up to it.
         // Shift the scroll by the same amount in the same moment, so nothing visibly jumps.
         var cover = $("cover");
@@ -83,7 +83,7 @@
         cover.style.display = "none";
         window.scrollTo(0, Math.max(0, window.pageYOffset - h));
       });
-    }, 700);
+    }, 350);
   });
   // Always start at the cover when the page loads
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -112,15 +112,12 @@
       s.className = "slide";
       s.setAttribute("role", "group");
       s.setAttribute("aria-label", "Photo " + (i + 1) + " of " + GALLERY.length);
-      var bg = document.createElement("div");
-      bg.className = "bg";
-      bg.style.backgroundImage = "url('" + src + "')";
       var img = document.createElement("img");
       img.src = src;
       img.alt = "Abhi and Ramshi, photo " + (i + 1);
       img.loading = i === 0 ? "eager" : "lazy";
       img.draggable = false;
-      s.appendChild(bg); s.appendChild(img);
+      s.appendChild(img);
       slidesEl.appendChild(s); slides.push(s);
 
       var d = document.createElement("button");
@@ -234,13 +231,24 @@
   })();
 
   // ===== Supabase connection =====
+  // The database library is downloaded in the background, so the Open button,
+  // music and gallery never wait for it.
   var cfg = window.WEDDING_CONFIG || {};
   var db = null;
-  if (cfg.SUPABASE_URL && cfg.SUPABASE_KEY && window.supabase) {
-    db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false }
-    });
-  }
+  var dbReady = new Promise(function (resolve) {
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_KEY) { resolve(null); return; }
+    var sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+    sc.async = true;
+    sc.onload = function () {
+      db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
+      resolve(db);
+    };
+    sc.onerror = function () { resolve(null); };
+    document.head.appendChild(sc);
+  });
 
   function hasLink(text) { return /(https?:\/\/|www\.)/i.test(text); }
   function showMsg(el, text, ok) {
@@ -317,7 +325,7 @@
       var last = Number(localStorage.getItem("lastWishAt") || 0);
       var wait = WISH_COOLDOWN_MS - (Date.now() - last);
       if (wait > 0) { showMsg(status, "Please wait " + Math.ceil(wait / 1000) + " seconds before sending another wish.", false); return; }
-      if (!db) { showMsg(status, "The guestbook is not connected yet.", false); return; }
+      if (!db) { showMsg(status, "The guestbook is still loading. Please try again in a moment.", false); return; }
 
       submit.disabled = true; submit.textContent = "Sending…"; showMsg(status, "", true);
       db.from("wishes").insert({ name: name, message: message })
@@ -338,7 +346,7 @@
         });
     });
 
-    loadWishes(false);
+    dbReady.then(function () { loadWishes(false); });
   })();
 
   // ===== Confirm Attendance =====
@@ -357,7 +365,7 @@
       var guests = Number($("rsvpGuests").value);
       if (!name) { showMsg(status, "Please enter your name.", false); return; }
       if (name.length > 60 || hasLink(name)) { showMsg(status, "Please enter a valid name.", false); return; }
-      if (!db) { showMsg(status, "Not connected yet. Please try again later.", false); return; }
+      if (!db) { showMsg(status, "Still loading. Please try again in a moment.", false); return; }
 
       submit.disabled = true;
       db.from("rsvps").insert({ name: name, attending: attending, guests: guests }).then(function (res) {
