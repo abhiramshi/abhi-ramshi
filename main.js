@@ -5,9 +5,9 @@
   var EVENT_START = new Date("2026-12-20T17:00:00+05:30"); // 5:00 PM India time
   var VENUE = "Thankam River Treat Open Auditorium, West Yakkara, Palakkad, Kerala, India";
   var GALLERY = [
-    "photo-01.jpg?v=5",
-    "photo-02.jpg?v=5",
-    "photo-03.jpg?v=5"
+    "photo-01.jpg?v=6",
+    "photo-02.jpg?v=6",
+    "photo-03.jpg?v=6"
   ];
   var WHATSAPP_NUMBER = "919061336390"; // attendance replies go here (country code, no +)
   var SLIDE_MS = 4500;          // time each photo stays
